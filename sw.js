@@ -2,6 +2,7 @@ const cachePrefix = 'identify-';
 const cacheName = cachePrefix + 'v1';
 const scope = self.registration.scope;
 const entry = new URL('index.html', scope).href;
+const manifest = new URL('manifest.webmanifest', scope).href;
 const shell = [
   'index.html',
   'manifest.webmanifest',
@@ -48,20 +49,20 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function navigate(request) {
+async function networkFirst(request, cacheKey) {
   const cache = await caches.open(cacheName);
   try {
     const response = await fetch(request);
     if (response.ok) {
       try {
-        await cache.put(entry, response.clone());
+        await cache.put(cacheKey, response.clone());
       } catch (error) {
         console.warn('IDENTIFY cache:', error);
       }
     }
     return response;
   } catch {
-    return (await cache.match(entry)) ?? Response.error();
+    return (await cache.match(cacheKey)) ?? Response.error();
   }
 }
 
@@ -76,6 +77,7 @@ self.addEventListener('fetch', event => {
   const fontAsset = url.origin === 'https://fonts.googleapis.com'
     || url.origin === 'https://fonts.gstatic.com';
 
-  if (appNavigation) event.respondWith(navigate(request));
+  if (appNavigation) event.respondWith(networkFirst(request, entry));
+  else if (url.href === manifest) event.respondWith(networkFirst(request, manifest));
   else if (localFiles.has(url.href) || engineAsset || fontAsset) event.respondWith(cacheFirst(request));
 });

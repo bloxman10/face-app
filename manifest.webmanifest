@@ -6,7 +6,7 @@
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#080d14",
   "theme_color": "#080d14",
   "icons": [

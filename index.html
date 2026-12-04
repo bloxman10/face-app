@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
@@ -13,7 +15,7 @@
 :root{color-scheme:dark;--bg:#080d14;--panel:#142230;--cyan:#00e5ff;--lime:#c6ff00;--pink:#ff2daa;--text:#f5f3ff;--muted:#a5b6c5;--border:#355365;--amber:#ffb020;--error:#ff647c}
 *{box-sizing:border-box}
 body{margin:0;min-height:100svh;background:linear-gradient(#00e5ff0a 1px,transparent 1px),linear-gradient(90deg,#00e5ff0a 1px,transparent 1px),radial-gradient(ellipse at 50% 15%,#0e2735,transparent 65%),var(--bg);background-size:24px 24px,24px 24px,auto;color:var(--text);font:16px/1.5 Heebo,Arial,sans-serif}
-main{max-width:480px;margin:auto;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+main{--side-padding:20px;max-width:480px;margin:auto;padding:max(20px,env(safe-area-inset-top)) max(var(--side-padding),env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(var(--side-padding),env(safe-area-inset-left))}
 [hidden]{display:none!important}
 header,.center{text-align:center}
 header{margin:12px 0 24px}
@@ -32,6 +34,7 @@ button:disabled{opacity:.5;cursor:default}
 .row>*{flex:1}
 .heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .heading h1{margin:0}
+.heading #fullscreen{margin-inline-start:auto;flex:none}
 .radar{width:min(68vw,245px);aspect-ratio:1;margin:32px auto;position:relative;border:1px solid var(--border);border-radius:50%;background:linear-gradient(90deg,transparent 49.8%,#00e5ff44 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#00e5ff44 50%,transparent 50.2%),repeating-radial-gradient(circle,#00e5ff44 0 1px,transparent 2px 27px),conic-gradient(from 25deg,#00e5ff55,transparent 28%);box-shadow:0 0 40px #00e5ff15,inset 0 0 25px #00e5ff22}
 .radar::before,.radar::after{content:"";position:absolute;border:2px solid var(--cyan);inset:35%;clip-path:polygon(0 0,32% 0,32% 5%,5% 5%,5% 32%,0 32%,0 0,100% 0,100% 100%,0 100%,0 68%,5% 68%,5% 95%,32% 95%,32% 100%,68% 100%,68% 95%,95% 95%,95% 68%,100% 68%,100% 32%,95% 32%,95% 5%,68% 5%,68% 0);background:#00e5ff18}
 .radar::after{inset:25% 31% auto auto;width:6px;height:6px;border:0;border-radius:50%;clip-path:none;background:var(--pink);box-shadow:0 0 12px var(--pink)}
@@ -81,7 +84,7 @@ li{margin-block:8px}
 .score{font:800 36px/44px Orbitron,Heebo,sans-serif}
 .name{font-size:30px;line-height:38px;overflow-wrap:anywhere}
 .share-image{width:min(100%,350px);display:block;margin:auto;border-radius:8px}
-@media(max-width:360px){main{padding-inline:16px}}
+@media(max-width:360px){main{--side-padding:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.scan-line{display:none}}
 </style>
 </head>
@@ -101,7 +104,7 @@ li{margin-block:8px}
   <small class="foot">הזיהוי מתבצע במכשיר. סרקו רק בהסכמת המצולם.</small>
 </section>
 <section id="workspace" class="stack" hidden>
-  <div class="heading"><button id="back" aria-label="חזרה">→</button><h1 id="title" tabindex="-1">סריקת זהות</h1></div>
+  <div class="heading"><button id="back" aria-label="חזרה">→</button><h1 id="title" tabindex="-1">סריקת זהות</h1><button id="fullscreen" aria-label="מסך מלא" title="מסך מלא" hidden>⛶</button></div>
   <div id="loading" class="panel stack" role="status" hidden>
     <strong>טוען את מערכת הזיהוי…</strong><small>בטעינה הראשונה יורדים כ־20 מ״ב.</small><div class="pulse" aria-hidden="true"></div>
   </div>
@@ -264,6 +267,13 @@ const labelFor = label => ({cats:'חתול', dogs:'כלב'})[label] ?? label;
 const percent = (prob, digits = 1) => (prob * 100).toFixed(digits) + '%';
 const captureView = () => screen === 'capture';
 const match = () => results[0]?.prob >= threshold;
+const fullscreenDisplay = window.matchMedia('(display-mode: fullscreen)');
+const canEnterFullscreen = () => document.fullscreenEnabled
+  && !document.fullscreenElement && !fullscreenDisplay.matches;
+
+function enterFullscreen() {
+  if (canEnterFullscreen()) document.documentElement.requestFullscreen().catch(() => {});
+}
 const canAdjustImage = () => captureView() && !cameraOpen && imageReady && galleryImage
   && preview.naturalWidth !== preview.naturalHeight;
 
@@ -321,6 +331,7 @@ function render() {
   document.querySelector('main').classList.toggle('camera-active', cameraView);
   visible('home', screen === 'home');
   visible('workspace', screen !== 'home');
+  visible('fullscreen', capturing && canEnterFullscreen());
   visible('loading', capturing && modelState === 'loading');
   visible('model-error', capturing && modelState === 'error' && !demo);
   visible('capture', capturing && modelState !== 'loading');
@@ -722,9 +733,13 @@ async function sendShare() {
 }
 
 el('begin').onclick = () => {
+  enterFullscreen();
   go('capture');
   if (modelState === 'idle') load();
 };
+el('fullscreen').onclick = enterFullscreen;
+document.addEventListener('fullscreenchange', render);
+fullscreenDisplay.addEventListener('change', render);
 el('back').onclick = () => {
   if (screen === 'share') {
     clearShare();
