@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080d14">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<title>IDENTIFY</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Orbitron:wght@600;800&display=swap');
+:root{color-scheme:dark;--bg:#080d14;--panel:#142230;--cyan:#00e5ff;--lime:#c6ff00;--pink:#ff2daa;--text:#f5f3ff;--muted:#a5b6c5;--border:#355365;--amber:#ffb020;--error:#ff647c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:linear-gradient(#00e5ff0a 1px,transparent 1px),linear-gradient(90deg,#00e5ff0a 1px,transparent 1px),radial-gradient(ellipse at 50% 15%,#0e2735,transparent 65%),var(--bg);background-size:24px 24px,24px 24px,auto;color:var(--text);font:16px/1.5 Heebo,Arial,sans-serif}
+main{max-width:480px;margin:auto;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+header,.center{text-align:center}
+header{margin:12px 0 24px}
+.logo{font:800 clamp(32px,9vw,36px)/1.2 Orbitron,Heebo,sans-serif;color:var(--cyan);letter-spacing:.1em;text-shadow:0 0 22px #00e5ff55}
+small,p{color:var(--muted)}
+h1,h2,p{margin:0 0 12px}
+h1,h2{font-size:24px;line-height:32px}
+.stack{display:grid;gap:12px}
+button,summary,.toggle{min-height:44px;font:700 16px/1.35 Heebo,Arial,sans-serif}
+button{cursor:pointer;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);padding:10px 14px}
+button.primary{width:100%;min-height:52px;background:var(--cyan);color:var(--bg);border-color:var(--cyan)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.quiet{border-color:transparent;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row>*{flex:1}
+.heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.heading h1{margin:0}
+.radar{width:min(68vw,245px);aspect-ratio:1;margin:32px auto;position:relative;border:1px solid var(--border);border-radius:50%;background:linear-gradient(90deg,transparent 49.8%,#00e5ff44 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#00e5ff44 50%,transparent 50.2%),repeating-radial-gradient(circle,#00e5ff44 0 1px,transparent 2px 27px),conic-gradient(from 25deg,#00e5ff55,transparent 28%);box-shadow:0 0 40px #00e5ff15,inset 0 0 25px #00e5ff22}
+.radar::before,.radar::after{content:"";position:absolute;border:2px solid var(--cyan);inset:35%;clip-path:polygon(0 0,32% 0,32% 5%,5% 5%,5% 32%,0 32%,0 0,100% 0,100% 100%,0 100%,0 68%,5% 68%,5% 95%,32% 95%,32% 100%,68% 100%,68% 95%,95% 95%,95% 68%,100% 68%,100% 32%,95% 32%,95% 5%,68% 5%,68% 0);background:#00e5ff18}
+.radar::after{inset:25% 31% auto auto;width:6px;height:6px;border:0;border-radius:50%;clip-path:none;background:var(--pink);box-shadow:0 0 12px var(--pink)}
+.foot{display:block;margin-top:20px}
+.capture{display:grid;gap:12px}
+.camera-controls{display:grid;gap:8px}
+.camera-controls p{margin:0;text-align:center;font-size:14px}
+.live-toggle{justify-content:center}
+.live-toggle input{width:20px;height:20px;accent-color:var(--cyan)}
+.live-status{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);overflow-wrap:anywhere}
+.camera-actions{display:grid;grid-template-columns:minmax(0,1fr) 76px minmax(0,1fr);align-items:center;gap:8px}
+.camera-actions button{padding-inline:6px}
+.shutter{display:grid;place-items:center;width:72px;height:72px;margin:auto;padding:0;border:2px solid var(--cyan);border-radius:50%;background:var(--bg);box-shadow:0 0 16px #00e5ff33}
+.shutter::before{content:"";width:54px;height:54px;border-radius:50%;background:var(--cyan)}
+.shutter:active::before{transform:scale(.88)}
+.camera-active header{margin:0}
+.camera-active header .logo,.camera-active header small{display:none}
+.camera-active header div:not([hidden]):not(.logo){margin-bottom:8px}
+.camera-active .frame{width:min(100%,350px,max(180px,calc(100svh - 220px)))}
+.frame{position:relative;display:grid;place-items:center;width:min(100%,350px);aspect-ratio:1;margin-inline:auto;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:#0a1520;color:var(--cyan)}
+.frame::after{content:"";position:absolute;inset:8px;pointer-events:none;background:linear-gradient(currentColor,currentColor) left top/20px 2px,linear-gradient(currentColor,currentColor) left top/2px 20px,linear-gradient(currentColor,currentColor) right top/20px 2px,linear-gradient(currentColor,currentColor) right top/2px 20px,linear-gradient(currentColor,currentColor) left bottom/20px 2px,linear-gradient(currentColor,currentColor) left bottom/2px 20px,linear-gradient(currentColor,currentColor) right bottom/20px 2px,linear-gradient(currentColor,currentColor) right bottom/2px 20px;background-repeat:no-repeat}
+.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.frame img.adjustable{cursor:grab;touch-action:none}
+.frame img.adjustable:active{cursor:grabbing}
+.frame img:focus-visible{outline-offset:-4px}
+.frame svg{width:44px;height:44px}
+.panel{padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.notice{overflow-wrap:anywhere}
+.error{color:var(--error)}
+.amber{color:var(--amber)}
+.good{color:var(--lime)}
+.scan-line{position:absolute;inset:0 0 auto;height:2px;background:var(--cyan);box-shadow:0 0 20px 5px #00e5ff80;animation:scan 1.2s linear infinite}
+@keyframes scan{to{top:100%}}
+.pulse{height:4px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--cyan),transparent) 0/50% 100% no-repeat;animation:pulse 1s alternate infinite}
+@keyframes pulse{to{background-position:100%}}
+.reveal{animation:reveal .4s ease-out}
+@keyframes reveal{from{opacity:0;transform:translateY(6px)}}
+summary,.toggle{display:flex;align-items:center;gap:10px;cursor:pointer}
+summary{justify-content:space-between;list-style:none}
+summary::after{content:"⌄"}
+details[open] summary::after{content:"⌃"}
+ul{list-style:none;padding:0;margin:0}
+li{margin-block:8px}
+.bar{height:6px;background:var(--bg);border-radius:4px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--cyan)}
+#confidence-bar{background:currentColor;mask-image:repeating-linear-gradient(to left,#000 0 8%,transparent 8% 10%)}
+.score{font:800 36px/44px Orbitron,Heebo,sans-serif}
+.name{font-size:30px;line-height:38px;overflow-wrap:anywhere}
+.share-image{width:min(100%,350px);display:block;margin:auto;border-radius:8px}
+@media(max-width:360px){main{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.scan-line{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="logo" dir="ltr">IDENTIFY</div>
+  <small>מערכת זיהוי מקומית</small>
+  <div id="offline" class="amber" hidden>מצב לא מקוון</div>
+  <div id="demo-badge" class="amber" hidden>מצב הדגמה · תוצאות מדומות</div>
+</header>
+<section id="home" class="center">
+  <div class="radar" aria-hidden="true"></div>
+  <h1>מי נמצא מולך?</h1>
+  <p>צלמו או בחרו תמונה וגלו את תחזית הבינה המלאכותית.</p>
+  <button id="begin" class="primary">התחלת סריקה</button>
+  <small class="foot">הזיהוי מתבצע במכשיר. סרקו רק בהסכמת המצולם.</small>
+</section>
+<section id="workspace" class="stack" hidden>
+  <div class="heading"><button id="back" aria-label="חזרה">→</button><h1 id="title" tabindex="-1">סריקת זהות</h1></div>
+  <div id="loading" class="panel stack" role="status" hidden>
+    <strong>טוען את מערכת הזיהוי…</strong><small>בטעינה הראשונה יורדים כ־20 מ״ב.</small><div class="pulse" aria-hidden="true"></div>
+  </div>
+  <div id="model-error" class="panel stack" hidden>
+    <strong class="error">⚠ מערכת הזיהוי לא נטענה</strong>
+    <small id="model-error-detail" class="notice" dir="auto"></small>
+    <div class="row"><button id="retry-model">ניסיון חוזר</button><button id="demo">מצב הדגמה</button></div>
+  </div>
+  <div id="frame" class="frame">
+    <svg id="placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+    <video id="video" autoplay muted playsinline hidden></video>
+    <img id="preview" alt="תצוגה מקדימה לסריקה" draggable="false" aria-describedby="hint" hidden>
+    <div id="scan-line" class="scan-line" aria-hidden="true" hidden></div>
+  </div>
+  <div id="capture" class="capture">
+    <p id="hint" class="center">מקמו נושא אחד במרכז התמונה</p>
+    <button id="center-image" class="quiet" hidden>מרכוז התמונה</button>
+    <p id="capture-error" class="error notice" role="alert" hidden></p>
+    <div id="camera-controls" class="camera-controls" hidden>
+      <p id="camera-hint" role="status">מקמו את נושא הצילום במרכז העינית</p>
+      <div class="camera-actions">
+        <button id="flip">החלפת מצלמה</button>
+        <button id="snap" class="shutter" aria-label="צילום תמונה"></button>
+        <button id="camera-cancel">ביטול</button>
+      </div>
+      <label class="toggle live-toggle"><input id="live-mode" type="checkbox" role="switch"> זיהוי חי</label>
+      <p id="live-status" class="live-status" role="status" hidden></p>
+    </div>
+    <div id="source-actions" class="row">
+      <button id="camera">▣ מצלמה</button>
+      <button id="choose">בחר תמונה</button>
+      <input id="file" type="file" accept="image/*" hidden>
+    </div>
+    <button id="sample" hidden>שימוש בתמונת הדגמה</button>
+    <button id="identify" class="primary" disabled>הפעלת זיהוי</button>
+  </div>
+  <div id="scanning" class="panel stack center" role="status" hidden><strong id="scan-status">מנתח נתונים</strong><div class="pulse" aria-hidden="true"></div></div>
+  <div id="result" class="stack" hidden>
+    <div id="result-card" class="panel center">
+      <div id="identity"><small id="identity-label">זהות משוערת</small><div id="name" class="name"></div></div>
+      <small>ביטחון המודל</small><div id="score" class="score" dir="ltr"></div>
+      <div class="bar" aria-hidden="true"><span id="confidence-bar"></span></div>
+    </div>
+    <details id="predictions" class="panel"><summary>כל התחזיות</summary><ul id="prediction-list"></ul></details>
+    <label class="toggle"><input id="test" type="checkbox" role="switch"> מצב בדיקה</label>
+    <button id="again" class="primary">סריקה חדשה</button>
+    <button id="share-open">שיתוף תוצאה</button>
+    <button id="home-link" class="quiet">חזרה לבית</button>
+  </div>
+  <div id="sharing" class="stack" hidden>
+    <img id="share-preview" class="share-image" alt="תצוגה מקדימה של כרטיס התוצאה">
+    <label class="toggle"><input id="consent" type="checkbox"><span id="consent-text">קיבלתי את הסכמת המצולם לשיתוף</span></label>
+    <p id="share-error" class="error notice" role="alert" hidden></p>
+    <button id="share-send" class="primary" disabled>שיתוף כרטיס</button>
+    <button id="share-cancel">חזרה לתוצאה</button>
+  </div>
+</section>
+</main>
+<!-- ============ FIXED TECHNICAL BLOCK (tested): copy as is ============ -->
+<script type="importmap">
+{ "imports": {
+  "@litertjs/core": "https://cdn.jsdelivr.net/npm/@litertjs/core@2.6.0/dist/index.js",
+  "@litertjs/wasm-utils": "https://cdn.jsdelivr.net/npm/@litertjs/wasm-utils@2.6.0/dist/index.js"
+} }
+</script>
+<script type="module">
+import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
+
+let engine = null, model = null, labels = [], SIZE = 160;
+
+// Loads the engine (about 11 MB, once) and the two files that sit next to index.html.
+async function loadModel(modelUrl = "model.tflite", labelsUrl = "labels.json") {
+  engine = engine || loadLiteRt("https://cdn.jsdelivr.net/npm/@litertjs/core@2.6.0/wasm/");
+  await engine;                                                      // the engine loads only once
+  model = await loadAndCompile(modelUrl, { accelerator: "wasm" });
+  const shape = Array.from(model.getInputDetails()[0].shape);       // e.g. [1, 160, 160, 3]
+  if (shape[0] !== 1) throw new Error("model.tflite has input " + JSON.stringify(shape) + "; export it again with the export cell (batch of 1)");
+  SIZE = shape[1];
+  labels = (await (await fetch(labelsUrl)).json()).labels;
+  return labels;
+}
+
+// source: <video> (live camera), <img> or <canvas>. Returns [{label, prob}], highest first.
+async function predict(source) {
+  const w = source.videoWidth || source.naturalWidth || source.width;
+  const h = source.videoHeight || source.naturalHeight || source.height;
+  if (!model) throw new Error("call loadModel() first");
+  if (!w || !h) throw new Error("the image or the camera is not ready yet");
+  const side = Math.min(w, h);                                       // CONTRACT 1: the center square, never stretched
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SIZE, SIZE);
+  const rgba = ctx.getImageData(0, 0, SIZE, SIZE).data;
+  const x = new Float32Array(SIZE * SIZE * 3);                       // CONTRACT 2: RGB 0-255, NO division by 255
+  for (let i = 0, j = 0; i < rgba.length; i += 4) { x[j++] = rgba[i]; x[j++] = rgba[i + 1]; x[j++] = rgba[i + 2]; }
+  const input = new Tensor(x, [1, SIZE, SIZE, 3]);
+  const outputs = await model.run(input);
+  const probs = Array.from(outputs[0].toTypedArray());
+  input.delete(); outputs.forEach(t => t.delete());
+  return probs.map((p, i) => ({ label: labels[i], prob: p }))       // CONTRACT 3: the order of labels.json
+             .sort((a, b) => b.prob - a.prob);
+}
+
+// Starts the camera in a <video>. facing: "user" (front) or "environment" (back).
+async function startCamera(video, facing = "user") {
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false,
+    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+  video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+  await video.play();
+}
+
+// Phones have no console: show every error on the screen.
+function showError(msg) {
+  let box = document.getElementById("error-box");
+  if (!box) { box = document.createElement("pre"); box.id = "error-box";
+    box.style.cssText = "position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:#b00020;color:#fff;font:12px monospace;direction:ltr;z-index:9999";
+    document.body.appendChild(box); }
+  box.textContent += String(msg) + "\n";
+}
+window.addEventListener("error", e => showError(e.message));
+window.addEventListener("unhandledrejection", e => showError(e.reason && (e.reason.stack || e.reason.message) || e.reason));
+
+window.FaceApp = { loadModel, predict, startCamera, showError };
+window.dispatchEvent(new Event("faceapp-ready"));
+</script>
+<!-- ============ END OF FIXED TECHNICAL BLOCK ============ -->
+<script type="module" async>
+const el = id => document.getElementById(id);
+const video = el('video');
+const preview = el('preview');
+const file = el('file');
+const serviceWorker = navigator.serviceWorker;
+const threshold = 0.75;
+const minimumScanMs = 2400;
+let screen = 'home';
+let modelState = 'idle';
+let demo = false;
+let facing = 'environment';
+let cameraPending = false;
+let cameraOpen = false;
+let liveMode = false;
+let liveTimer;
+let predictionPending = false;
+let finishScanDelay;
+let imageUrl = '';
+let imageReady = false;
+let galleryImage = false;
+let cropX = 0.5;
+let cropY = 0.5;
+let drag;
+let captureVersion = 0;
+let results = [];
+let shareFile = null;
+let shareUrl = '';
+
+const visible = (id, show) => { el(id).hidden = !show; };
+const labelFor = label => ({cats:'חתול', dogs:'כלב'})[label] ?? label;
+const percent = (prob, digits = 1) => (prob * 100).toFixed(digits) + '%';
+const captureView = () => screen === 'capture';
+const match = () => results[0]?.prob >= threshold;
+const canAdjustImage = () => captureView() && !cameraOpen && imageReady && galleryImage
+  && preview.naturalWidth !== preview.naturalHeight;
+
+function liveStatus(message, tone = '') {
+  const status = el('live-status');
+  if (status.textContent !== message) status.textContent = message;
+  status.className = ['live-status', tone].filter(Boolean).join(' ');
+  status.dir = 'auto';
+}
+
+function canPredictLive() {
+  return liveMode && captureView() && cameraOpen && !cameraPending && video.srcObject
+    && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+    && modelState === 'ready' && !document.hidden;
+}
+
+function scheduleLive() {
+  if (!canPredictLive()) {
+    clearTimeout(liveTimer);
+    liveTimer = undefined;
+    return;
+  }
+  if (!predictionPending && liveTimer === undefined) liveTimer = setTimeout(predictLive, 450);
+}
+
+async function predictLive() {
+  liveTimer = undefined;
+  if (!canPredictLive() || predictionPending) return;
+  const version = captureVersion;
+  predictionPending = true;
+  try {
+    const [top] = await window.FaceApp.predict(video);
+    if (version !== captureVersion || !canPredictLive()) return;
+    if (!top || typeof top.label !== 'string' || !Number.isFinite(top.prob)) {
+      throw new Error('המודל החזיר תחזית לא תקינה.');
+    }
+    const score = percent(top.prob);
+    if (top.prob >= threshold) liveStatus('התאמה משוערת · ' + labelFor(top.label) + ' · ' + score, 'good');
+    else liveStatus('⚠ לא הצלחתי לזהות בוודאות · ' + score, 'amber');
+  } catch {
+    if (version !== captureVersion || !canPredictLive()) return;
+    liveMode = false;
+    captureError('הזיהוי החי נעצר בעקבות שגיאה. אפשר להפעיל אותו מחדש.');
+  } finally {
+    predictionPending = false;
+    render();
+  }
+}
+
+function render() {
+  const capturing = captureView();
+  const cameraView = capturing && cameraOpen;
+  const live = cameraView && Boolean(video.srcObject) && !cameraPending;
+  const adjustable = canAdjustImage();
+  document.querySelector('main').classList.toggle('camera-active', cameraView);
+  visible('home', screen === 'home');
+  visible('workspace', screen !== 'home');
+  visible('loading', capturing && modelState === 'loading');
+  visible('model-error', capturing && modelState === 'error' && !demo);
+  visible('capture', capturing && modelState !== 'loading');
+  visible('frame', screen !== 'share' && !(capturing && modelState === 'loading'));
+  visible('video', cameraView && Boolean(video.srcObject));
+  visible('preview', imageReady && !cameraView && screen !== 'share');
+  visible('placeholder', !imageReady && !(cameraView && video.srcObject));
+  visible('camera-controls', cameraView);
+  visible('source-actions', !cameraView);
+  visible('hint', !cameraView);
+  visible('center-image', adjustable);
+  visible('identify', !cameraView);
+  visible('sample', demo);
+  visible('demo-badge', demo);
+  visible('scanning', screen === 'scan');
+  visible('scan-line', screen === 'scan');
+  visible('result', screen === 'result');
+  visible('sharing', screen === 'share');
+  visible('offline', !navigator.onLine);
+  el('camera').disabled = cameraPending || demo;
+  el('camera').textContent = imageReady ? 'צילום חוזר' : 'פתיחת מצלמה';
+  el('flip').disabled = !live;
+  el('snap').disabled = !live || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA;
+  el('live-mode').checked = liveMode;
+  el('live-mode').disabled = !live || modelState !== 'ready' || demo;
+  visible('live-status', cameraView && liveMode);
+  el('camera-hint').textContent = cameraPending ? 'פותח מצלמה…' : 'מקמו את נושא הצילום במרכז העינית';
+  el('hint').textContent = adjustable ? 'גררו את התמונה בתוך הריבוע. אפשר גם להשתמש במקשי החצים.'
+    : imageReady ? 'בדקו את התמונה לפני הזיהוי' : 'צלמו תמונה או בחרו תמונה מהגלריה';
+  preview.classList.toggle('adjustable', adjustable);
+  preview.tabIndex = adjustable ? 0 : -1;
+  el('choose').textContent = imageReady ? 'החלפת תמונה' : 'בחר תמונה';
+  el('identify').disabled = !imageReady || live || predictionPending || (!demo && modelState !== 'ready');
+  el('frame').classList.toggle('good', screen === 'result' && match());
+  el('frame').classList.toggle('amber', screen === 'result' && !match());
+  scheduleLive();
+}
+
+function go(next) {
+  screen = next;
+  const titles = {capture:'סריקת זהות', scan:'הסריקה מתבצעת', result:match() ? 'נמצאה התאמה' : '⚠ לא הצלחתי לזהות בוודאות', share:'תצוגת שיתוף'};
+  el('title').textContent = titles[next] ?? '';
+  el('title').className = next === 'result' ? (match() ? 'good' : 'amber') : '';
+  render();
+  if (next !== 'home') el('title').focus();
+  else el('begin').focus();
+}
+
+function captureError(message = '') {
+  el('capture-error').textContent = message;
+  visible('capture-error', Boolean(message));
+}
+
+function stopCamera() {
+  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+}
+
+function closeCamera() {
+  cameraOpen = false;
+  liveMode = false;
+  stopCamera();
+}
+
+function clearImage() {
+  if (imageUrl.startsWith('blob:')) URL.revokeObjectURL(imageUrl);
+  imageUrl = '';
+  imageReady = false;
+  galleryImage = false;
+  drag = undefined;
+  setCropPosition(0.5, 0.5);
+  preview.removeAttribute('src');
+}
+
+function setCropPosition(x, y) {
+  cropX = Math.max(0, Math.min(1, x));
+  cropY = Math.max(0, Math.min(1, y));
+  preview.style.objectPosition = `${cropX * 100}% ${cropY * 100}%`;
+}
+
+function cropBounds() {
+  const width = preview.naturalWidth;
+  const height = preview.naturalHeight;
+  const side = Math.min(width, height);
+  return {x: (width - side) * cropX, y: (height - side) * cropY, side};
+}
+
+function predictionImage() {
+  if (cropX === 0.5 && cropY === 0.5) return preview;
+  const {x, y, side} = cropBounds();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(side, 4096);
+  canvas.getContext('2d').drawImage(preview, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function clearShare() {
+  if (shareUrl) URL.revokeObjectURL(shareUrl);
+  shareUrl = '';
+  shareFile = null;
+  el('share-preview').removeAttribute('src');
+}
+
+function reset(next) {
+  captureVersion++;
+  closeCamera();
+  clearImage();
+  clearShare();
+  results = [];
+  el('prediction-list').replaceChildren();
+  el('name').textContent = '';
+  el('score').textContent = '';
+  el('confidence-bar').style.width = '0';
+  el('predictions').open = false;
+  captureError();
+  go(next);
+}
+
+function waitForFaceApp() {
+  if (window.FaceApp) return Promise.resolve(window.FaceApp);
+  return new Promise((resolve, reject) => {
+    const moduleScript = document.querySelector('script[type="importmap"]').nextElementSibling;
+    function finish(error) {
+      clearTimeout(timeout);
+      window.removeEventListener('faceapp-ready', ready);
+      moduleScript.removeEventListener('error', failed);
+      if (error) reject(error);
+      else resolve(window.FaceApp);
+    }
+    function ready() { finish(); }
+    function failed() { finish(new Error('טעינת מנוע הזיהוי נכשלה.')); }
+    const timeout = setTimeout(failed, 12000);
+    window.addEventListener('faceapp-ready', ready);
+    moduleScript.addEventListener('error', failed);
+  });
+}
+
+const faceAppReady = waitForFaceApp().then(app => ({app}), error => ({error}));
+
+async function load() {
+  modelState = 'loading';
+  render();
+  try {
+    const {app, error} = await faceAppReady;
+    if (error) throw error;
+    await app.loadModel();
+    modelState = 'ready';
+  } catch (error) {
+    modelState = 'error';
+    el('model-error-detail').textContent = error.message || String(error);
+  }
+  render();
+}
+
+async function openCamera(nextFacing) {
+  if (cameraPending) return;
+  cameraPending = true;
+  cameraOpen = true;
+  const version = ++captureVersion;
+  captureError();
+  clearImage();
+  if (liveMode) liveStatus('ממתין למצלמה…');
+  render();
+  try {
+    const {app, error} = await faceAppReady;
+    if (error) throw error;
+    if (version !== captureVersion) return;
+    await app.startCamera(video, nextFacing);
+    facing = nextFacing;
+  } catch {
+    closeCamera();
+    if (version === captureVersion) captureError('אין גישה למצלמה. בדקו את הרשאות הדפדפן או בחרו תמונה מהגלריה.');
+  } finally {
+    if (version !== captureVersion) stopCamera();
+    cameraPending = false;
+    render();
+  }
+}
+
+async function showImage(url, fromGallery = false) {
+  const version = ++captureVersion;
+  closeCamera();
+  clearImage();
+  galleryImage = fromGallery;
+  captureError();
+  imageUrl = url;
+  preview.src = url;
+  render();
+  try {
+    await preview.decode();
+    if (version === captureVersion) imageReady = true;
+  } catch {
+    if (version !== captureVersion) return;
+    clearImage();
+    captureError('לא ניתן לפתוח את התמונה. בחרו תמונה אחרת.');
+  }
+  render();
+}
+
+function snapshot() {
+  if (el('snap').disabled || !video.videoWidth) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  showImage(canvas.toDataURL('image/png'));
+}
+
+function showSample() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#142230';
+  ctx.fillRect(0, 0, 640, 640);
+  ctx.strokeStyle = '#355365';
+  for (let offset = 0; offset < 640; offset += 32) {
+    ctx.beginPath();
+    ctx.moveTo(offset, 0);
+    ctx.lineTo(offset, 640);
+    ctx.moveTo(0, offset);
+    ctx.lineTo(640, offset);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath();
+  ctx.arc(320, 250, 68, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(320, 443, 120, 86, 0, Math.PI, 2 * Math.PI);
+  ctx.fill();
+  showImage(canvas.toDataURL('image/png'));
+}
+
+function renderPredictions() {
+  const digits = el('test').checked ? 4 : 1;
+  const rows = results.map(({label, prob}) => {
+    const row = document.createElement('li');
+    const number = document.createElement('bdi');
+    number.dir = 'ltr';
+    number.textContent = percent(prob, digits);
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.style.width = percent(prob, 4);
+    bar.append(fill);
+    row.append(labelFor(label) + ' · ', number, bar);
+    return row;
+  });
+  el('prediction-list').replaceChildren(...rows);
+}
+
+function showResult() {
+  const top = results[0];
+  el('name').textContent = match() ? labelFor(top.label) : '';
+  visible('identity', match());
+  el('identity-label').textContent = demo || !['cats', 'dogs'].includes(top.label) ? 'זהות משוערת' : 'סיווג משוער';
+  el('score').textContent = percent(top.prob);
+  el('result-card').className = 'panel center reveal ' + (match() ? 'good' : 'amber');
+  el('confidence-bar').style.width = percent(top.prob, 4);
+  el('predictions').open = el('test').checked;
+  el('again').textContent = match() ? 'סריקה חדשה' : 'ניסיון חוזר';
+  visible('share-open', match());
+  renderPredictions();
+  go('result');
+}
+
+async function identify() {
+  if (el('identify').disabled || !captureView()) return;
+  predictionPending = true;
+  const version = ++captureVersion;
+  const startedAt = performance.now();
+  const scanText = ['מנתח נתונים', 'מחפש התאמה', 'מעבד תחזיות'];
+  let messageIndex = 0;
+  captureError();
+  el('scan-status').textContent = scanText[0];
+  go('scan');
+  const timer = setInterval(() => {
+    if (version === captureVersion) el('scan-status').textContent = scanText[++messageIndex % scanText.length];
+  }, 650);
+  try {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (version !== captureVersion) return;
+    const predictions = demo
+      ? [{label:'נועם', prob:0.91421}, {label:'שירה', prob:0.06123}, {label:'אורי', prob:0.02456}]
+      : await window.FaceApp.predict(predictionImage());
+    if (version !== captureVersion) return;
+    if (!predictions.length || predictions.some(({label, prob}) => typeof label !== 'string' || !Number.isFinite(prob))) {
+      throw new Error('המודל החזיר תחזיות לא תקינות.');
+    }
+    const remaining = minimumScanMs - (performance.now() - startedAt);
+    if (remaining > 0) {
+      await new Promise(resolve => {
+        const timeout = setTimeout(resolve, remaining);
+        finishScanDelay = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+      });
+    }
+    if (version !== captureVersion) return;
+    results = [...predictions].sort((a, b) => b.prob - a.prob);
+    showResult();
+  } catch (error) {
+    if (version !== captureVersion) return;
+    captureError('הזיהוי נכשל. נסו שוב או בחרו תמונה אחרת. ' + (error.message || ''));
+    go('capture');
+  } finally {
+    finishScanDelay = undefined;
+    clearInterval(timer);
+    predictionPending = false;
+    render();
+  }
+}
+
+function shareError(message = '') {
+  el('share-error').textContent = message;
+  visible('share-error', Boolean(message));
+}
+
+async function openShare() {
+  if (!match() || screen !== 'result') return;
+  clearShare();
+  const version = ++captureVersion;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#080d14';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#142230';
+  ctx.fillRect(48, 48, 984, 1254);
+  ctx.strokeStyle = '#00e5ff';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(48, 125);
+  ctx.lineTo(125, 48);
+  ctx.lineTo(1032, 48);
+  ctx.lineTo(1032, 1225);
+  ctx.lineTo(955, 1302);
+  ctx.lineTo(48, 1302);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#00e5ff';
+  ctx.font = '800 80px Orbitron, Arial';
+  ctx.fillText('IDENTIFY', 540, 154);
+  ctx.fillStyle = '#ff2daa';
+  ctx.font = '700 36px Arial';
+  ctx.fillText(demo ? 'CLASSIFIED · הדגמה' : 'CLASSIFIED', 540, 213);
+  const {x, y, side} = cropBounds();
+  ctx.drawImage(preview, x, y, side, side, 175, 258, 730, 730);
+  ctx.strokeStyle = '#c6ff00';
+  ctx.strokeRect(175, 258, 730, 730);
+  ctx.fillStyle = '#f5f3ff';
+  ctx.direction = 'rtl';
+  ctx.font = '700 62px Heebo, Arial';
+  ctx.fillText(labelFor(results[0].label), 540, 1082, 890);
+  ctx.fillStyle = '#c6ff00';
+  ctx.direction = 'ltr';
+  ctx.font = '800 58px Orbitron, Arial';
+  ctx.fillText(percent(results[0].prob), 540, 1165);
+  ctx.fillStyle = '#a5b6c5';
+  ctx.direction = 'rtl';
+  ctx.font = '36px Heebo, Arial';
+  ctx.fillText('תחזית בינה מלאכותית — לא אימות זהות', 540, 1252);
+  el('consent').checked = false;
+  el('share-send').disabled = true;
+  shareError();
+  go('share');
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (version !== captureVersion || screen !== 'share') return;
+  if (!blob) {
+    shareError('לא ניתן ליצור את כרטיס התוצאה.');
+    return;
+  }
+  shareFile = new File([blob], 'identify-result.png', {type:'image/png'});
+  shareUrl = URL.createObjectURL(blob);
+  el('share-preview').src = shareUrl;
+  el('share-send').textContent = navigator.canShare?.({files:[shareFile]}) ? 'שיתוף כרטיס' : 'הורדת כרטיס';
+  el('share-send').disabled = !el('consent').checked;
+}
+
+async function sendShare() {
+  if (screen !== 'share' || !el('consent').checked || !shareFile) return;
+  shareError();
+  try {
+    if (navigator.canShare?.({files:[shareFile]})) {
+      await navigator.share({files:[shareFile]});
+    } else {
+      const link = document.createElement('a');
+      link.href = shareUrl;
+      link.download = shareFile.name;
+      link.click();
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') shareError('לא ניתן לשתף את הכרטיס במכשיר הזה.');
+  }
+}
+
+el('begin').onclick = () => {
+  go('capture');
+  if (modelState === 'idle') load();
+};
+el('back').onclick = () => {
+  if (screen === 'share') {
+    clearShare();
+    go('result');
+  } else if (captureView() && cameraOpen) {
+    el('camera-cancel').click();
+  } else if (screen === 'scan') {
+    captureVersion++;
+    finishScanDelay?.();
+    go('capture');
+  } else reset('home');
+};
+el('retry-model').onclick = () => {
+  try { sessionStorage.setItem('identify-retry', '1'); } catch {}
+  location.reload();
+};
+el('demo').onclick = () => {
+  demo = true;
+  captureVersion++;
+  closeCamera();
+  render();
+};
+el('camera').onclick = () => openCamera(facing);
+el('flip').onclick = () => openCamera(facing === 'user' ? 'environment' : 'user');
+el('snap').onclick = snapshot;
+el('live-mode').onchange = () => {
+  liveMode = el('live-mode').checked;
+  captureVersion++;
+  captureError();
+  if (liveMode) liveStatus('מחפש התאמה…');
+  render();
+};
+el('camera-cancel').onclick = () => {
+  captureVersion++;
+  closeCamera();
+  render();
+  if (!el('camera').disabled) el('camera').focus();
+};
+video.addEventListener('loadeddata', render);
+video.addEventListener('playing', render);
+document.addEventListener('visibilitychange', render);
+el('sample').onclick = showSample;
+el('identify').onclick = identify;
+el('test').onchange = () => {
+  if (el('test').checked) el('predictions').open = true;
+  renderPredictions();
+};
+el('again').onclick = () => reset('capture');
+el('home-link').onclick = () => reset('home');
+el('share-open').onclick = openShare;
+el('share-cancel').onclick = el('back').onclick;
+el('consent').onchange = () => { el('share-send').disabled = !el('consent').checked || !shareFile; };
+el('share-send').onclick = sendShare;
+el('choose').onclick = () => file.click();
+file.onchange = () => {
+  const image = file.files[0];
+  file.value = '';
+  if (image) showImage(URL.createObjectURL(image), true);
+};
+preview.addEventListener('pointerdown', event => {
+  if (!canAdjustImage() || drag || event.button !== 0) return;
+  const {width, height} = preview.getBoundingClientRect();
+  const scale = Math.max(width / preview.naturalWidth, height / preview.naturalHeight);
+  drag = {
+    id: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    cropX,
+    cropY,
+    overflowX: preview.naturalWidth * scale - width,
+    overflowY: preview.naturalHeight * scale - height
+  };
+  preview.setPointerCapture(event.pointerId);
+});
+preview.addEventListener('pointermove', event => {
+  if (!drag || event.pointerId !== drag.id || !canAdjustImage()) return;
+  const x = drag.overflowX > 0.01 ? drag.cropX - (event.clientX - drag.startX) / drag.overflowX : cropX;
+  const y = drag.overflowY > 0.01 ? drag.cropY - (event.clientY - drag.startY) / drag.overflowY : cropY;
+  setCropPosition(x, y);
+});
+preview.addEventListener('lostpointercapture', event => {
+  if (drag?.id === event.pointerId) drag = undefined;
+});
+preview.addEventListener('keydown', event => {
+  if (!canAdjustImage()) return;
+  const wide = preview.naturalWidth > preview.naturalHeight;
+  const offsets = {ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1]};
+  const offset = offsets[event.key];
+  if (!offset || !(wide ? offset[0] : offset[1])) return;
+  event.preventDefault();
+  setCropPosition(cropX + offset[0], cropY + offset[1]);
+});
+el('center-image').onclick = () => setCropPosition(0.5, 0.5);
+window.addEventListener('online', render);
+window.addEventListener('offline', render);
+window.addEventListener('pagehide', () => {
+  captureVersion++;
+  finishScanDelay?.();
+  closeCamera();
+  render();
+});
+async function prepareOffline() {
+  if (!serviceWorker) return;
+  if (serviceWorker.controller) {
+    serviceWorker.register('./sw.js').catch(() => {});
+    load();
+    return;
+  }
+
+  // A controlled navigation caches the fixed module and its static imports.
+  const resumeCapture = () => {
+    if (screen === 'capture') {
+      try { sessionStorage.setItem('identify-retry', '1'); } catch {}
+    }
+    location.reload();
+  };
+  serviceWorker.addEventListener('controllerchange', resumeCapture, {once: true});
+  try {
+    await serviceWorker.register('./sw.js');
+  } catch {
+    serviceWorker.removeEventListener('controllerchange', resumeCapture);
+  }
+}
+
+try {
+  if (sessionStorage.getItem('identify-retry')) {
+    sessionStorage.removeItem('identify-retry');
+    go('capture');
+  }
+} catch {}
+render();
+prepareOffline();
+if (screen === 'capture' && modelState === 'idle') load();
+</script>
+</body>
+</html>
