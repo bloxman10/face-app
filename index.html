@@ -34,7 +34,9 @@ button:disabled{opacity:.5;cursor:default}
 .row>*{flex:1}
 .heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .heading h1{margin:0}
-.heading #fullscreen{margin-inline-start:auto;flex:none}
+.fullscreen-controls{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+#fullscreen{display:grid;place-items:center;width:44px;height:44px;padding:0}
+#fullscreen svg{width:24px;height:24px}
 .radar{width:min(68vw,245px);aspect-ratio:1;margin:32px auto;position:relative;border:1px solid var(--border);border-radius:50%;background:linear-gradient(90deg,transparent 49.8%,#00e5ff44 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#00e5ff44 50%,transparent 50.2%),repeating-radial-gradient(circle,#00e5ff44 0 1px,transparent 2px 27px),conic-gradient(from 25deg,#00e5ff55,transparent 28%);box-shadow:0 0 40px #00e5ff15,inset 0 0 25px #00e5ff22}
 .radar::before,.radar::after{content:"";position:absolute;border:2px solid var(--cyan);inset:35%;clip-path:polygon(0 0,32% 0,32% 5%,5% 5%,5% 32%,0 32%,0 0,100% 0,100% 100%,0 100%,0 68%,5% 68%,5% 95%,32% 95%,32% 100%,68% 100%,68% 95%,95% 95%,95% 68%,100% 68%,100% 32%,95% 32%,95% 5%,68% 5%,68% 0);background:#00e5ff18}
 .radar::after{inset:25% 31% auto auto;width:6px;height:6px;border:0;border-radius:50%;clip-path:none;background:var(--pink);box-shadow:0 0 12px var(--pink)}
@@ -94,12 +96,20 @@ li{margin-block:8px}
     min-height:100dvh;
     padding-block:max(20px,env(safe-area-inset-top),env(safe-area-inset-bottom));
   }
+  header{margin-block-start:0}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.scan-line{display:none}}
 </style>
 </head>
 <body>
 <main>
+<div class="fullscreen-controls">
+  <button id="fullscreen" type="button" aria-label="מסך מלא" title="מסך מלא">
+    <svg id="fullscreen-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg>
+    <svg id="fullscreen-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
+  </button>
+  <small id="fullscreen-status" role="status" hidden></small>
+</div>
 <header>
   <div class="logo" dir="ltr">IDENTIFY</div>
   <small>מערכת זיהוי מקומית</small>
@@ -114,7 +124,7 @@ li{margin-block:8px}
   <small class="foot">הזיהוי מתבצע במכשיר. סרקו רק בהסכמת המצולם.</small>
 </section>
 <section id="workspace" class="stack" hidden>
-  <div class="heading"><button id="back" aria-label="חזרה">→</button><h1 id="title" tabindex="-1">סריקת זהות</h1><button id="fullscreen" aria-label="מסך מלא" title="מסך מלא" hidden>⛶</button></div>
+  <div class="heading"><button id="back" aria-label="חזרה">→</button><h1 id="title" tabindex="-1">סריקת זהות</h1></div>
   <div id="loading" class="panel stack" role="status" hidden>
     <strong>טוען את מערכת הזיהוי…</strong><small>בטעינה הראשונה יורדים כ־20 מ״ב.</small><div class="pulse" aria-hidden="true"></div>
   </div>
@@ -278,11 +288,29 @@ const percent = (prob, digits = 1) => (prob * 100).toFixed(digits) + '%';
 const captureView = () => screen === 'capture';
 const match = () => results[0]?.prob >= threshold;
 const fullscreenDisplay = window.matchMedia('(display-mode: fullscreen)');
-const canEnterFullscreen = () => document.fullscreenEnabled
-  && !document.fullscreenElement && !fullscreenDisplay.matches;
+const isFullscreen = () => Boolean(document.fullscreenElement) || fullscreenDisplay.matches;
 
-function enterFullscreen() {
-  if (canEnterFullscreen()) document.documentElement.requestFullscreen().catch(() => {});
+function fullscreenStatus(message = '') {
+  el('fullscreen-status').textContent = message;
+  visible('fullscreen-status', Boolean(message));
+}
+
+async function toggleFullscreen() {
+  fullscreenStatus();
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (fullscreenDisplay.matches) {
+      fullscreenStatus('השתמשו בפקדי המכשיר כדי לצאת ממסך מלא.');
+    } else if (document.fullscreenEnabled) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      fullscreenStatus('מסך מלא אינו זמין בדפדפן הזה.');
+    }
+  } catch {
+    fullscreenStatus('לא ניתן לשנות כרגע את מצב המסך.');
+  }
+  render();
 }
 const canAdjustImage = () => captureView() && !cameraOpen && imageReady && galleryImage
   && preview.naturalWidth !== preview.naturalHeight;
@@ -341,7 +369,12 @@ function render() {
   document.querySelector('main').classList.toggle('camera-active', cameraView);
   visible('home', screen === 'home');
   visible('workspace', screen !== 'home');
-  visible('fullscreen', capturing && canEnterFullscreen());
+  const fullscreen = isFullscreen();
+  const fullscreenLabel = fullscreen ? 'יציאה ממסך מלא' : 'מסך מלא';
+  el('fullscreen').setAttribute('aria-label', fullscreenLabel);
+  el('fullscreen').title = fullscreenLabel;
+  el('fullscreen-enter-icon').toggleAttribute('hidden', fullscreen);
+  el('fullscreen-exit-icon').toggleAttribute('hidden', !fullscreen);
   visible('loading', capturing && modelState === 'loading');
   visible('model-error', capturing && modelState === 'error' && !demo);
   visible('capture', capturing && modelState !== 'loading');
@@ -743,11 +776,10 @@ async function sendShare() {
 }
 
 el('begin').onclick = () => {
-  enterFullscreen();
   go('capture');
   if (modelState === 'idle') load();
 };
-el('fullscreen').onclick = enterFullscreen;
+el('fullscreen').onclick = toggleFullscreen;
 document.addEventListener('fullscreenchange', render);
 fullscreenDisplay.addEventListener('change', render);
 el('back').onclick = () => {
