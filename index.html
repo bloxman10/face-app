@@ -34,9 +34,9 @@ button:disabled{opacity:.5;cursor:default}
 .row>*{flex:1}
 .heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .heading h1{margin:0}
-.fullscreen-controls{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
-#fullscreen{display:grid;place-items:center;width:44px;height:44px;padding:0}
-#fullscreen svg{width:24px;height:24px}
+.app-controls{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.icon-button{display:grid;place-items:center;width:44px;height:44px;padding:0}
+.icon-button svg{width:24px;height:24px}
 .radar{width:min(68vw,245px);aspect-ratio:1;margin:32px auto;position:relative;border:1px solid var(--border);border-radius:50%;background:linear-gradient(90deg,transparent 49.8%,#00e5ff44 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#00e5ff44 50%,transparent 50.2%),repeating-radial-gradient(circle,#00e5ff44 0 1px,transparent 2px 27px),conic-gradient(from 25deg,#00e5ff55,transparent 28%);box-shadow:0 0 40px #00e5ff15,inset 0 0 25px #00e5ff22}
 .radar::before,.radar::after{content:"";position:absolute;border:2px solid var(--cyan);inset:35%;clip-path:polygon(0 0,32% 0,32% 5%,5% 5%,5% 32%,0 32%,0 0,100% 0,100% 100%,0 100%,0 68%,5% 68%,5% 95%,32% 95%,32% 100%,68% 100%,68% 95%,95% 95%,95% 68%,100% 68%,100% 32%,95% 32%,95% 5%,68% 5%,68% 0);background:#00e5ff18}
 .radar::after{inset:25% 31% auto auto;width:6px;height:6px;border:0;border-radius:50%;clip-path:none;background:var(--pink);box-shadow:0 0 12px var(--pink)}
@@ -103,10 +103,17 @@ li{margin-block:8px}
 </head>
 <body>
 <main>
-<div class="fullscreen-controls">
-  <button id="fullscreen" type="button" aria-label="מסך מלא" title="מסך מלא">
+<div class="app-controls">
+  <button id="fullscreen" class="icon-button" type="button" aria-label="מסך מלא" title="מסך מלא">
     <svg id="fullscreen-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg>
     <svg id="fullscreen-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
+  </button>
+  <button id="sound" class="icon-button" type="button" aria-pressed="true" aria-label="צלילים" title="השתקת צלילים">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H3v6h3l5 4z"/>
+      <path id="sound-on-icon" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+      <path id="sound-off-icon" d="m16 9 5 6m0-6-5 6" hidden/>
+    </svg>
   </button>
   <small id="fullscreen-status" role="status" hidden></small>
 </div>
@@ -169,7 +176,6 @@ li{margin-block:8px}
       <div class="bar" aria-hidden="true"><span id="confidence-bar"></span></div>
     </div>
     <details id="predictions" class="panel"><summary>כל התחזיות</summary><ul id="prediction-list"></ul></details>
-    <label class="toggle"><input id="test" type="checkbox" role="switch"> מצב בדיקה</label>
     <button id="again" class="primary">סריקה חדשה</button>
     <button id="share-open">שיתוף תוצאה</button>
     <button id="home-link" class="quiet">חזרה לבית</button>
@@ -281,6 +287,67 @@ let captureVersion = 0;
 let results = [];
 let shareFile = null;
 let shareUrl = '';
+let soundEnabled = true;
+let audioContext;
+let soundOutput;
+
+try { soundEnabled = localStorage.getItem('identify-sound') !== 'off'; } catch {}
+
+const sounds = {
+  click: [[0, 0.045, 680, 470]],
+  scan: [[0, 0.08, 360, 510], [0.105, 0.065, 735, 590]],
+  match: [[0, 0.13, 440, 440], [0.095, 0.15, 554, 554], [0.19, 0.23, 880, 880]],
+  uncertain: [[0, 0.16, 420, 375], [0.14, 0.18, 315, 250]]
+};
+
+function updateSoundButton() {
+  el('sound').setAttribute('aria-pressed', String(soundEnabled));
+  el('sound').title = soundEnabled ? 'השתקת צלילים' : 'הפעלת צלילים';
+  el('sound-on-icon').toggleAttribute('hidden', !soundEnabled);
+  el('sound-off-icon').toggleAttribute('hidden', soundEnabled);
+}
+
+function playSound(name) {
+  if (!soundEnabled || audioContext?.state !== 'running') return;
+  const now = audioContext.currentTime;
+  for (const [delay, duration, startHz, endHz] of sounds[name]) {
+    const start = now + delay;
+    const end = start + duration;
+    const tone = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    tone.type = 'sine';
+    tone.frequency.setValueAtTime(startHz, start);
+    tone.frequency.exponentialRampToValueAtTime(endHz, end);
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(0.17, start + 0.008);
+    envelope.gain.exponentialRampToValueAtTime(0.001, end);
+    tone.connect(envelope);
+    envelope.connect(soundOutput);
+    tone.onended = () => {
+      tone.disconnect();
+      envelope.disconnect();
+    };
+    tone.start(start);
+    tone.stop(end);
+  }
+}
+
+async function playButtonSound() {
+  if (!soundEnabled) return;
+  const AudioEngine = window.AudioContext || window.webkitAudioContext;
+  if (!AudioEngine) return;
+  try {
+    if (!audioContext) {
+      const context = new AudioEngine();
+      soundOutput = context.createGain();
+      soundOutput.gain.value = 0.42;
+      soundOutput.connect(context.destination);
+      audioContext = context;
+    }
+    if (audioContext.state !== 'running') await audioContext.resume();
+    playSound('click');
+  } catch {}
+}
 
 const visible = (id, show) => { el(id).hidden = !show; };
 const labelFor = label => ({cats:'חתול', dogs:'כלב'})[label] ?? label;
@@ -609,12 +676,11 @@ function showSample() {
 }
 
 function renderPredictions() {
-  const digits = el('test').checked ? 4 : 1;
   const rows = results.map(({label, prob}) => {
     const row = document.createElement('li');
     const number = document.createElement('bdi');
     number.dir = 'ltr';
-    number.textContent = percent(prob, digits);
+    number.textContent = percent(prob);
     const bar = document.createElement('div');
     bar.className = 'bar';
     bar.setAttribute('aria-hidden', 'true');
@@ -635,7 +701,7 @@ function showResult() {
   el('score').textContent = percent(top.prob);
   el('result-card').className = 'panel center reveal ' + (match() ? 'good' : 'amber');
   el('confidence-bar').style.width = percent(top.prob, 4);
-  el('predictions').open = el('test').checked;
+  el('predictions').open = false;
   el('again').textContent = match() ? 'סריקה חדשה' : 'ניסיון חוזר';
   visible('share-open', match());
   renderPredictions();
@@ -652,8 +718,11 @@ async function identify() {
   captureError();
   el('scan-status').textContent = scanText[0];
   go('scan');
+  playSound('scan');
   const timer = setInterval(() => {
-    if (version === captureVersion) el('scan-status').textContent = scanText[++messageIndex % scanText.length];
+    if (version !== captureVersion) return;
+    el('scan-status').textContent = scanText[++messageIndex % scanText.length];
+    playSound('scan');
   }, 650);
   try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -678,6 +747,7 @@ async function identify() {
     if (version !== captureVersion) return;
     results = [...predictions].sort((a, b) => b.prob - a.prob);
     showResult();
+    playSound(match() ? 'match' : 'uncertain');
   } catch (error) {
     if (version !== captureVersion) return;
     captureError('הזיהוי נכשל. נסו שוב או בחרו תמונה אחרת. ' + (error.message || ''));
@@ -780,6 +850,17 @@ el('begin').onclick = () => {
   if (modelState === 'idle') load();
 };
 el('fullscreen').onclick = toggleFullscreen;
+el('sound').onclick = () => {
+  soundEnabled = !soundEnabled;
+  if (soundOutput) soundOutput.gain.value = soundEnabled ? 0.42 : 0;
+  try { localStorage.setItem('identify-sound', soundEnabled ? 'on' : 'off'); } catch {}
+  updateSoundButton();
+  if (soundEnabled) playButtonSound();
+};
+document.addEventListener('click', event => {
+  const control = event.target.closest('button, summary');
+  if (control && control.id !== 'sound' && !control.disabled) playButtonSound();
+}, true);
 document.addEventListener('fullscreenchange', render);
 fullscreenDisplay.addEventListener('change', render);
 el('back').onclick = () => {
@@ -825,10 +906,6 @@ video.addEventListener('playing', render);
 document.addEventListener('visibilitychange', render);
 el('sample').onclick = showSample;
 el('identify').onclick = identify;
-el('test').onchange = () => {
-  if (el('test').checked) el('predictions').open = true;
-  renderPredictions();
-};
 el('again').onclick = () => reset('capture');
 el('home-link').onclick = () => reset('home');
 el('share-open').onclick = openShare;
@@ -913,6 +990,7 @@ try {
   }
 } catch {}
 render();
+updateSoundButton();
 prepareOffline();
 if (screen === 'capture' && modelState === 'idle') load();
 </script>
