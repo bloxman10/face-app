@@ -85,6 +85,16 @@ li{margin-block:8px}
 .name{font-size:30px;line-height:38px;overflow-wrap:anywhere}
 .share-image{width:min(100%,350px);display:block;margin:auto;border-radius:8px}
 @media(max-width:360px){main{--side-padding:16px}}
+@media (max-width: 480px), (display-mode: fullscreen), (display-mode: standalone) {
+  main {
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    min-height:100svh;
+    min-height:100dvh;
+    padding-block:max(20px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+  }
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.scan-line{display:none}}
 </style>
 </head>
