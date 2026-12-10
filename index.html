@@ -37,6 +37,8 @@ button:disabled{opacity:.5;cursor:default}
 .app-controls{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
 .icon-button{display:grid;place-items:center;width:44px;height:44px;padding:0}
 .icon-button svg{width:24px;height:24px}
+#diagnostic-toggle[aria-pressed="true"]{color:var(--cyan);border-color:var(--cyan)}
+.diagnostic-data{margin:0;overflow-wrap:anywhere}
 .radar{width:min(68vw,245px);aspect-ratio:1;margin:32px auto;position:relative;border:1px solid var(--border);border-radius:50%;background:linear-gradient(90deg,transparent 49.8%,#00e5ff44 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#00e5ff44 50%,transparent 50.2%),repeating-radial-gradient(circle,#00e5ff44 0 1px,transparent 2px 27px),conic-gradient(from 25deg,#00e5ff55,transparent 28%);box-shadow:0 0 40px #00e5ff15,inset 0 0 25px #00e5ff22}
 .radar::before,.radar::after{content:"";position:absolute;border:2px solid var(--cyan);inset:35%;clip-path:polygon(0 0,32% 0,32% 5%,5% 5%,5% 32%,0 32%,0 0,100% 0,100% 100%,0 100%,0 68%,5% 68%,5% 95%,32% 95%,32% 100%,68% 100%,68% 95%,95% 95%,95% 68%,100% 68%,100% 32%,95% 32%,95% 5%,68% 5%,68% 0);background:#00e5ff18}
 .radar::after{inset:25% 31% auto auto;width:6px;height:6px;border:0;border-radius:50%;clip-path:none;background:var(--pink);box-shadow:0 0 12px var(--pink)}
@@ -115,6 +117,7 @@ li{margin-block:8px}
       <path id="sound-off-icon" d="m16 9 5 6m0-6-5 6" hidden/>
     </svg>
   </button>
+  <button id="diagnostic-toggle" type="button" aria-pressed="false" aria-controls="diagnostics">מצב בדיקה</button>
   <small id="fullscreen-status" role="status" hidden></small>
 </div>
 <header>
@@ -180,6 +183,12 @@ li{margin-block:8px}
     <button id="share-open">שיתוף תוצאה</button>
     <button id="home-link" class="quiet">חזרה לבית</button>
   </div>
+  <section id="diagnostics" class="panel stack" aria-labelledby="diagnostic-title" hidden>
+    <h2 id="diagnostic-title">נתוני הזיהוי</h2>
+    <p id="diagnostic-summary" class="diagnostic-data"></p>
+    <ul id="diagnostic-scores" class="diagnostic-data"></ul>
+    <small>אלה ציוני התחזית לתמונה הזו. דיוק בפועל נמדד מול תמונות עם תשובה ידועה.</small>
+  </section>
   <div id="sharing" class="stack" hidden>
     <img id="share-preview" class="share-image" alt="תצוגה מקדימה של כרטיס התוצאה">
     <label class="toggle"><input id="consent" type="checkbox"><span id="consent-text">קיבלתי את הסכמת המצולם לשיתוף</span></label>
@@ -285,6 +294,8 @@ let cropY = 0.5;
 let drag;
 let captureVersion = 0;
 let results = [];
+let diagnosticMode = false;
+let diagnostics;
 let shareFile = null;
 let shareUrl = '';
 let soundEnabled = true;
@@ -404,17 +415,58 @@ function scheduleLive() {
   if (!predictionPending && liveTimer === undefined) liveTimer = setTimeout(predictLive, 450);
 }
 
+function rawPercent(prob) {
+  const [base, exponent = '0'] = String(Math.abs(prob)).split('e');
+  const [whole, fraction = ''] = base.split('.');
+  const digits = whole + fraction;
+  const point = whole.length + Number(exponent) + 2;
+  const shifted = point <= 0 ? '0.' + '0'.repeat(-point) + digits
+    : point >= digits.length ? digits.padEnd(point, '0')
+    : digits.slice(0, point) + '.' + digits.slice(point);
+  return (prob < 0 ? '-' : '') + shifted.replace(/^0+(?=\d)/, '') + '%';
+}
+
+function renderDiagnostics() {
+  const show = diagnosticMode && (screen === 'result' || (captureView() && liveMode));
+  visible('diagnostics', show);
+  if (!show) return;
+  const list = el('diagnostic-scores');
+  if (!diagnostics) {
+    el('diagnostic-summary').textContent = 'ממתין לתחזית…';
+    list.replaceChildren();
+    return;
+  }
+
+  const {source, width, height, side, elapsed, predictions} = diagnostics;
+  const timing = elapsed === null ? 'תוצאות מדומות' : 'זמן חיזוי: ' + elapsed.toFixed(1) + ' אלפיות שנייה';
+  el('diagnostic-summary').textContent = source + ' · ממדים: ' + width + '×' + height
+    + ' · צלע החיתוך: ' + side + ' פיקסלים · ' + timing + ' · סף הצגה: ' + rawPercent(threshold);
+  list.replaceChildren(...predictions.map(({label, prob}) => {
+    const line = document.createElement('li');
+    const value = document.createElement('bdi');
+    value.dir = 'ltr';
+    value.textContent = rawPercent(prob) + ' (' + String(prob) + ')';
+    line.append(labelFor(label) + ' · ', value);
+    return line;
+  }));
+}
+
 async function predictLive() {
   liveTimer = undefined;
   if (!canPredictLive() || predictionPending) return;
   const version = captureVersion;
   predictionPending = true;
   try {
-    const [top] = await window.FaceApp.predict(video);
+    const startedAt = performance.now();
+    const predictions = await window.FaceApp.predict(video);
+    const elapsed = performance.now() - startedAt;
+    const [top] = predictions;
     if (version !== captureVersion || !canPredictLive()) return;
     if (!top || typeof top.label !== 'string' || !Number.isFinite(top.prob)) {
       throw new Error('המודל החזיר תחזית לא תקינה.');
     }
+    const {videoWidth: width, videoHeight: height} = video;
+    diagnostics = {source: 'מצלמה חיה', width, height, side: Math.min(width, height), elapsed, predictions};
     const score = percent(top.prob);
     if (top.prob >= threshold) liveStatus('התאמה משוערת · ' + labelFor(top.label) + ' · ' + score, 'good');
     else liveStatus('⚠ לא הצלחתי לזהות בוודאות · ' + score, 'amber');
@@ -477,6 +529,7 @@ function render() {
   el('identify').disabled = !imageReady || live || predictionPending || (!demo && modelState !== 'ready');
   el('frame').classList.toggle('good', screen === 'result' && match());
   el('frame').classList.toggle('amber', screen === 'result' && !match());
+  renderDiagnostics();
   scheduleLive();
 }
 
@@ -510,6 +563,7 @@ function clearImage() {
   if (imageUrl.startsWith('blob:')) URL.revokeObjectURL(imageUrl);
   imageUrl = '';
   imageReady = false;
+  diagnostics = undefined;
   galleryImage = false;
   drag = undefined;
   setCropPosition(0.5, 0.5);
@@ -727,9 +781,12 @@ async function identify() {
   try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (version !== captureVersion) return;
+    const input = demo ? null : predictionImage();
+    const predictionStartedAt = performance.now();
     const predictions = demo
       ? [{label:'נועם', prob:0.91421}, {label:'שירה', prob:0.06123}, {label:'אורי', prob:0.02456}]
-      : await window.FaceApp.predict(predictionImage());
+      : await window.FaceApp.predict(input);
+    const elapsed = demo ? null : performance.now() - predictionStartedAt;
     if (version !== captureVersion) return;
     if (!predictions.length || predictions.some(({label, prob}) => typeof label !== 'string' || !Number.isFinite(prob))) {
       throw new Error('המודל החזיר תחזיות לא תקינות.');
@@ -746,6 +803,14 @@ async function identify() {
     }
     if (version !== captureVersion) return;
     results = [...predictions].sort((a, b) => b.prob - a.prob);
+    diagnostics = {
+      source: demo ? 'הדגמה' : galleryImage ? 'תמונה מהגלריה' : 'צילום מצלמה',
+      width: preview.naturalWidth,
+      height: preview.naturalHeight,
+      side: cropBounds().side,
+      elapsed,
+      predictions: results
+    };
     showResult();
     playSound(match() ? 'match' : 'uncertain');
   } catch (error) {
@@ -850,6 +915,11 @@ el('begin').onclick = () => {
   if (modelState === 'idle') load();
 };
 el('fullscreen').onclick = toggleFullscreen;
+el('diagnostic-toggle').onclick = () => {
+  diagnosticMode = !diagnosticMode;
+  el('diagnostic-toggle').setAttribute('aria-pressed', String(diagnosticMode));
+  renderDiagnostics();
+};
 el('sound').onclick = () => {
   soundEnabled = !soundEnabled;
   if (soundOutput) soundOutput.gain.value = soundEnabled ? 0.42 : 0;
@@ -890,6 +960,7 @@ el('flip').onclick = () => openCamera(facing === 'user' ? 'environment' : 'user'
 el('snap').onclick = snapshot;
 el('live-mode').onchange = () => {
   liveMode = el('live-mode').checked;
+  diagnostics = undefined;
   captureVersion++;
   captureError();
   if (liveMode) liveStatus('מחפש התאמה…');
