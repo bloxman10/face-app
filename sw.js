@@ -1,5 +1,5 @@
 const cachePrefix = 'identify-';
-const cacheName = cachePrefix + 'v1';
+const cacheName = cachePrefix + 'v2';
 const scope = self.registration.scope;
 const entry = new URL('index.html', scope).href;
 const manifest = new URL('manifest.webmanifest', scope).href;
@@ -19,7 +19,7 @@ const localFiles = new Set([
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll(shell.map(url => new Request(url, {cache: 'reload'})));
+    await cache.addAll([...localFiles].map(url => new Request(url, {cache: 'reload'})));
     await self.skipWaiting();
   })());
 });

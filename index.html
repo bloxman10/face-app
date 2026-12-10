@@ -350,7 +350,7 @@ async function playButtonSound() {
 }
 
 const visible = (id, show) => { el(id).hidden = !show; };
-const labelFor = label => ({cats:'חתול', dogs:'כלב'})[label] ?? label;
+const labelFor = label => ({cats:'חתול', dogs:'כלב', benny:'בני', oron:'אורון'})[label] ?? label;
 const percent = (prob, digits = 1) => (prob * 100).toFixed(digits) + '%';
 const captureView = () => screen === 'capture';
 const match = () => results[0]?.prob >= threshold;
